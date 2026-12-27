@@ -2,22 +2,28 @@ import './style.css';
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import GUI from 'lil-gui';
-import { CONTROL_DEFS } from './reel.js';
-import { ReelPipeline, Compositor } from './pipeline.js';
-import { REELS } from './reels.js';
+import { CONTROL_DEFS } from './core/reel.js';
+import { ReelPipeline, Compositor } from './core/pipeline.js';
+import { ReelRecorder } from './core/exporter.js';
+import { REELS } from './reels/index.js';
+import { CadStudio } from './studio/cadStudio.js';
+import { bindStudioUI } from './studio/studioUI.js';
 
 RectAreaLightUniformsLib.init();
 
+const stage = document.getElementById('stage');
 const viewport = document.getElementById('viewport');
 const canvas = document.getElementById('canvas');
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap; // soft shadow radius via Vogel disk PCF (r186+)
+renderer.shadowMap.type = THREE.PCFShadowMap; // Control 05: Vogel-disk soft PCF shadows
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // Control 12: single ACES view transform
-renderer.toneMappingExposure = 1.0; // per-reel exposure applied linearly in compositor before ACES
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+// Build all 5 generated reels
 const reels = REELS.map((Cls) => {
   const reel = new Cls(renderer);
   reel.build();
@@ -28,8 +34,25 @@ const reels = REELS.map((Cls) => {
 const pipeA = new ReelPipeline(renderer);
 const pipeB = new ReelPipeline(renderer);
 const compositor = new Compositor(renderer);
+const recorder = new ReelRecorder(canvas);
 
-// Feed state: continuous scroll position (0 .. reels.length - 1)
+// Toast helper
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+// Build interactive 3D / 4D Studio
+let updateStudioStatus = () => {};
+const studio = new CadStudio(renderer, canvas, (st) => updateStudioStatus(st));
+updateStudioStatus = bindStudioUI(studio, showToast);
+
+// App & Feed state
+let appMode = 'reels'; // 'reels' | 'studio'
 const feed = {
   pos: 0,
   target: 0,
@@ -47,7 +70,7 @@ const feed = {
   liked: new Set(),
 };
 
-// Resize handling
+// Responsive sizing across both 9:16 Reels mode and full-bleed Studio mode
 function resize() {
   const rect = viewport.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width));
@@ -61,6 +84,7 @@ function resize() {
   compositor.setSize(rw, rh);
   const aspect = w / h;
   for (const r of reels) r.setAspect(aspect);
+  studio.setAspect(aspect);
 }
 new ResizeObserver(resize).observe(viewport);
 resize();
@@ -83,22 +107,62 @@ const els = {
   nextBtn: document.getElementById('btn-next'),
   playBtn: document.getElementById('btn-play'),
   controlsBtn: document.getElementById('btn-controls'),
+  recordBtn: document.getElementById('btn-record'),
+  modeReelsBtn: document.getElementById('mode-reels'),
+  modeStudioBtn: document.getElementById('mode-studio'),
   dots: document.getElementById('dots'),
   heart: document.getElementById('heart-burst'),
-  toast: document.getElementById('toast'),
   sheet: document.getElementById('comments-sheet'),
   sheetBody: document.getElementById('sheet-body'),
   closeSheet: document.getElementById('btn-close-sheet'),
   guiDock: document.getElementById('gui-dock'),
 };
 
-let toastTimer = 0;
-function showToast(msg) {
-  els.toast.textContent = msg;
-  els.toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
+function setMode(mode) {
+  appMode = mode;
+  const isStudio = mode === 'studio';
+  stage.classList.toggle('studio-active', isStudio);
+  els.modeReelsBtn.classList.toggle('active', !isStudio);
+  els.modeStudioBtn.classList.toggle('active', isStudio);
+  els.modeReelsBtn.setAttribute('aria-selected', String(!isStudio));
+  els.modeStudioBtn.setAttribute('aria-selected', String(isStudio));
+
+  document.querySelectorAll('.reel-only').forEach((el) => { el.hidden = isStudio; });
+  document.querySelectorAll('.studio-only').forEach((el) => { el.hidden = !isStudio; });
+
+  if (isStudio) {
+    els.guiDock.hidden = true;
+    els.sheet.hidden = true;
+    els.controlsBtn.classList.remove('active');
+  } else {
+    renderer.toneMappingExposure = 1.0;
+  }
+  studio.setActive(isStudio);
+  requestAnimationFrame(resize);
 }
+
+els.modeReelsBtn.addEventListener('click', () => setMode('reels'));
+els.modeStudioBtn.addEventListener('click', () => setMode('studio'));
+
+// WebM Reel / Studio Video Recorder
+els.recordBtn.addEventListener('click', async () => {
+  if (!recorder.recording) {
+    try {
+      recorder.start(60);
+      els.recordBtn.classList.add('recording');
+      els.recordBtn.textContent = '■ Stop';
+      showToast('Recording live WebGL canvas (60 fps WebM)…');
+    } catch (err) {
+      showToast(err.message);
+    }
+  } else {
+    const slug = appMode === 'studio' ? 'studio-3d-4d' : reels[feed.activeIndex].meta.handle.replace(/\./g, '-');
+    const bytes = await recorder.stop(`${slug}-reel.webm`);
+    els.recordBtn.classList.remove('recording');
+    els.recordBtn.textContent = '● Rec';
+    showToast(`Saved video (${(bytes / 1024).toFixed(0)} KB .webm)`);
+  }
+});
 
 // Indicator dots
 const dotButtons = reels.map((_, idx) => {
@@ -120,9 +184,7 @@ function rebuildGui(idx) {
     const folder = gui.addFolder(def.label);
     const bag = reel.controls[def.key];
     for (const [param, range] of Object.entries(def.params)) {
-      const ctrl = range
-        ? folder.add(bag, param, range[0], range[1], range[2])
-        : folder.add(bag, param);
+      const ctrl = range ? folder.add(bag, param, range[0], range[1], range[2]) : folder.add(bag, param);
       ctrl.onChange(() => reel.applyControls());
     }
     folder.close();
@@ -188,14 +250,14 @@ function toggleLike(idx = feed.activeIndex, burst = false) {
   }
 }
 
-// Pointer drag / swipe + double-tap to like
+// Reels pointer drag / swipe + double-tap to like
 let lastTap = 0;
 function isInteractive(target) {
-  return Boolean(target.closest('button, .gui-dock, .sheet, .dots, .rail, .top-actions'));
+  return Boolean(target.closest('button, input, label, .gui-dock, .sheet, .dots, .rail, .top-bar, .studio-panel'));
 }
 
 viewport.addEventListener('pointerdown', (e) => {
-  if (isInteractive(e.target)) return;
+  if (appMode !== 'reels' || isInteractive(e.target)) return;
   feed.dragging = true;
   feed.dragStartY = e.clientY;
   feed.dragStartPos = feed.pos;
@@ -207,7 +269,7 @@ viewport.addEventListener('pointerdown', (e) => {
 });
 
 viewport.addEventListener('pointermove', (e) => {
-  if (!feed.dragging) return;
+  if (appMode !== 'reels' || !feed.dragging) return;
   const h = Math.max(1, viewport.clientHeight);
   const dy = feed.dragStartY - e.clientY;
   let next = feed.dragStartPos + dy / h;
@@ -240,11 +302,11 @@ function endDrag(e) {
 viewport.addEventListener('pointerup', endDrag);
 viewport.addEventListener('pointercancel', endDrag);
 
-// Wheel navigation (debounced per swipe)
+// Wheel navigation in Reels mode
 let wheelAccum = 0;
 let wheelLock = 0;
 viewport.addEventListener('wheel', (e) => {
-  if (e.target.closest('.gui-dock, .sheet')) return;
+  if (appMode !== 'reels' || e.target.closest('.gui-dock, .sheet')) return;
   e.preventDefault();
   const now = performance.now();
   if (now < wheelLock) return;
@@ -260,6 +322,13 @@ viewport.addEventListener('wheel', (e) => {
 let lastKeyNav = 0;
 window.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea') || e.repeat) return;
+  if (appMode === 'studio') {
+    if (e.key === 'g' || e.key === 'w') studio.setTransformMode('translate');
+    else if (e.key === 'r' || e.key === 'e') studio.setTransformMode('rotate');
+    else if (e.key === 's') studio.setTransformMode('scale');
+    else if (e.key === 'Delete' || e.key === 'Backspace') studio.removeObject();
+    return;
+  }
   if (e.key === 'ArrowDown' || e.key === 'j') {
     e.preventDefault();
     const now = performance.now();
@@ -278,7 +347,6 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'c' || e.key === 'C') toggleControls();
 });
 
-// Buttons
 function togglePlay() {
   feed.paused = !feed.paused;
   els.playBtn.textContent = feed.paused ? '▶' : '❚❚';
@@ -306,22 +374,28 @@ els.commentBtn.addEventListener('click', () => {
 els.closeSheet.addEventListener('click', () => { els.sheet.hidden = true; });
 els.shareBtn.addEventListener('click', () => {
   const m = reels[feed.activeIndex].meta;
-  const text = `${m.title} — @${m.handle}`;
   navigator.clipboard?.writeText(location.href).catch(() => {});
-  showToast(`Shared "${text}"`);
+  showToast(`Shared "${m.title}" — @${m.handle}`);
 });
 els.prevBtn.addEventListener('click', () => snapTo(Math.round(feed.target) - 1));
 els.nextBtn.addEventListener('click', () => snapTo(Math.round(feed.target) + 1));
 
 updateUI(0);
 
-// Animation & spring transition loop
+// Render loop
 let prevNow = performance.now();
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
   prevNow = now;
   feed.frame++;
+
+  if (appMode === 'studio') {
+    feed.time += dt;
+    studio.update(feed.time, dt);
+    studio.render();
+    return;
+  }
 
   const prevPos = feed.pos;
   if (!feed.dragging) {
@@ -334,7 +408,7 @@ function tick(now) {
       feed.vel = 0;
     }
   }
-  const swipeVel = (feed.pos - prevPos); // reels per frame, used by Control 11 transition blur
+  const swipeVel = (feed.pos - prevPos);
 
   const nearest = Math.max(0, Math.min(reels.length - 1, Math.round(feed.pos)));
   if (nearest !== feed.activeIndex) {
@@ -344,7 +418,6 @@ function tick(now) {
 
   if (!feed.paused) feed.time += dt;
 
-  // Determine up to two visible reels
   const idxA = Math.max(0, Math.min(reels.length - 1, Math.floor(feed.pos)));
   const frac = feed.pos - idxA;
   const showB = frac > 0.001 && idxA + 1 < reels.length;
@@ -376,6 +449,5 @@ function tick(now) {
   });
 }
 
-// Expose a lightweight inspection hook for verification
-window.__REELS__ = { reels, feed, snapTo };
+window.__APP__ = { reels, feed, studio, setMode, snapTo };
 requestAnimationFrame(tick);

@@ -3,30 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Reels · Three.js 3D Feed</title>
+  <title>Reels &amp; 3D/4D Studio · Three.js</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111420'/%3E%3Cpolygon points='12,9 24,16 12,23' fill='%23ff3b5c'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <main class="stage">
-    <div class="phone" id="viewport" aria-label="3D Reels Feed">
+  <main class="stage" id="stage">
+    <div class="phone" id="viewport" aria-label="Three.js Reels and 3D/4D Studio">
       <canvas id="canvas"></canvas>
 
       <header class="top-bar">
-        <span class="brand">Reels</span>
+        <div class="mode-switch" role="tablist" aria-label="Workspace mode">
+          <button class="mode-tab active" id="mode-reels" role="tab" aria-selected="true">Reels</button>
+          <button class="mode-tab" id="mode-studio" role="tab" aria-selected="false">3D / 4D Studio</button>
+        </div>
         <div class="top-actions">
-          <button class="pill-btn" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">❚❚</button>
-          <button class="pill-btn" id="btn-controls" title="12 Realism Controls (C)" aria-label="Toggle 12 Realism Controls">12 Controls</button>
+          <button class="pill-btn rec-btn" id="btn-record" title="Record WebM video clip">● Rec</button>
+          <button class="pill-btn reel-only" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">❚❚</button>
+          <button class="pill-btn reel-only" id="btn-controls" title="12 Realism Controls (C)" aria-label="Toggle 12 Realism Controls">12 Controls</button>
         </div>
       </header>
 
-      <div class="dots" id="dots" aria-label="Reel indicator"></div>
+      <!-- REELS MODE OVERLAYS -->
+      <div class="dots reel-only" id="dots" aria-label="Reel indicator"></div>
 
-      <aside class="rail" aria-label="Reel actions">
+      <aside class="rail reel-only" aria-label="Reel actions">
         <button class="rail-btn" id="btn-like" aria-label="Like">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.2-9C1.1 8.5 3.1 4.5 7 4.5c2.1 0 3.7 1.1 5 2.8 1.3-1.7 2.9-2.8 5-2.8 3.9 0 5.9 4 4.2 7.5C19 16.5 12 21 12 21z"/></svg>
           <span id="like-count">0</span>
         </button>
-        <button class="rail-btn" id="btn-comment" aria-label="Comments">
+        <button class="rail-btn" id="btn-comment" aria-label="Scene notes">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>
           <span id="comment-count">0</span>
         </button>
@@ -38,11 +43,11 @@
         <button class="rail-btn nav-btn" id="btn-next" title="Next reel (↓)" aria-label="Next reel">▼</button>
       </aside>
 
-      <section class="overlay-bottom">
+      <section class="overlay-bottom reel-only">
         <div class="author">
           <span class="avatar" id="avatar"></span>
           <span class="handle" id="handle">@studio.atelier</span>
-          <span class="badge" id="reel-index">1 / 4</span>
+          <span class="badge" id="reel-index">1 / 5</span>
         </div>
         <h1 class="title" id="title"></h1>
         <p class="caption" id="caption"></p>
@@ -52,12 +57,99 @@
         </div>
       </section>
 
+      <!-- 3D / 4D STUDIO OVERLAYS -->
+      <aside class="studio-panel studio-only" id="studio-panel" hidden>
+        <div class="studio-group">
+          <span class="group-label">3D Primitives &amp; Manifold CAD</span>
+          <div class="btn-grid">
+            <button class="tool-btn" id="add-box">Box</button>
+            <button class="tool-btn" id="add-sphere">Sphere</button>
+            <button class="tool-btn" id="add-cylinder">Cylinder</button>
+            <button class="tool-btn" id="add-torus">Torus</button>
+            <button class="tool-btn" id="add-vase">Vase</button>
+            <button class="tool-btn" id="add-star">Star</button>
+          </div>
+          <button class="tool-btn accent-btn" id="add-manifold">+ Manifold-3D WASM Solid</button>
+        </div>
+
+        <div class="studio-group">
+          <span class="group-label">CSG Booleans (Shift+Click 2nd)</span>
+          <div class="btn-grid three">
+            <button class="tool-btn" id="csg-union">Union</button>
+            <button class="tool-btn" id="csg-subtract">Cut</button>
+            <button class="tool-btn" id="csg-intersect">Intersect</button>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <span class="group-label">Transform &amp; 3D/4D Drawing</span>
+          <div class="btn-grid three">
+            <button class="tool-btn active" id="gizmo-translate">Move</button>
+            <button class="tool-btn" id="gizmo-rotate">Rotate</button>
+            <button class="tool-btn" id="gizmo-scale">Scale</button>
+          </div>
+          <div class="draw-row">
+            <button class="tool-btn" id="tool-draw">✎ Draw 3D/4D Ribbon</button>
+            <label class="chk"><input type="checkbox" id="tool-4d-morph" checked /> 4D Wave</label>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <span class="group-label">4D Polytopes &amp; W-Slice</span>
+          <div class="btn-grid four">
+            <button class="tool-btn" id="poly-tesseract">8-Cell</button>
+            <button class="tool-btn" id="poly-16cell">16-Cell</button>
+            <button class="tool-btn" id="poly-24cell">24-Cell</button>
+            <button class="tool-btn" id="poly-clifford">Torus4D</button>
+          </div>
+          <div class="slider-stack">
+            <label>XW <input type="range" id="slider-xw" min="-2" max="2" step="0.02" value="0.45" /></label>
+            <label>YW <input type="range" id="slider-yw" min="-2" max="2" step="0.02" value="0.28" /></label>
+            <label>W-Slice <input type="range" id="slider-wslice" min="-1" max="1" step="0.02" value="0" /></label>
+          </div>
+          <div class="draw-row">
+            <button class="tool-btn" id="add-poly">+ Spawn 4D</button>
+            <label class="chk"><input type="checkbox" id="toggle-4d-spin" checked /> Auto 4D</label>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <span class="group-label">PBR Material</span>
+          <div class="swatch-row">
+            <button class="swatch" data-mat="clay" style="background:#cbd5e1" title="Clay"></button>
+            <button class="swatch" data-mat="gold" style="background:linear-gradient(135deg,#fde68a,#b45309)" title="Brushed Gold"></button>
+            <button class="swatch" data-mat="chrome" style="background:linear-gradient(135deg,#fff,#64748b)" title="Mirror Chrome"></button>
+            <button class="swatch" data-mat="glass" style="background:linear-gradient(135deg,#bae6fd,#38bdf8)" title="Frosted Glass"></button>
+            <button class="swatch active" data-mat="hyper4d" style="background:linear-gradient(135deg,#38bdf8,#e879f9)" title="Iridescent 4D"></button>
+            <button class="swatch" data-mat="rubber" style="background:#1e293b" title="Matte Rubber"></button>
+          </div>
+        </div>
+
+        <div class="studio-group">
+          <span class="group-label">Assets &amp; Export</span>
+          <div class="btn-grid three">
+            <button class="tool-btn" id="tool-import">Import</button>
+            <button class="tool-btn" id="export-glb">GLB</button>
+            <button class="tool-btn" id="export-stl">STL</button>
+          </div>
+          <div class="btn-grid two">
+            <button class="tool-btn danger" id="tool-delete">Delete</button>
+            <button class="tool-btn danger" id="tool-clear">Clear</button>
+          </div>
+          <input type="file" id="studio-file-input" accept=".glb,.gltf,.obj,.stl,.splat,.ply" hidden />
+        </div>
+      </aside>
+
+      <footer class="studio-status studio-only" id="studio-status" hidden>
+        3 objects · Drag to orbit · Drop .glb/.obj/.stl/.splat files
+      </footer>
+
       <div class="heart-burst" id="heart-burst" aria-hidden="true">♥</div>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
       <div class="sheet" id="comments-sheet" hidden>
         <div class="sheet-head">
-          <strong>Scene notes &amp; look</strong>
+          <strong>Scene notes &amp; 12-control look</strong>
           <button class="pill-btn" id="btn-close-sheet">✕</button>
         </div>
         <div class="sheet-body" id="sheet-body"></div>
