@@ -26,6 +26,15 @@ export function bindStudioUI(studio, showToast) {
       showToast(`Manifold error: ${err.message}`);
     }
   });
+  bindClick('load-3bhk', async () => {
+    showToast('Loading Blender 3 BHK Home Plan…');
+    try {
+      const home = await studio.loadBlender3BHK();
+      showToast(`Loaded ${home.name} — drag to orbit rooms!`);
+    } catch (err) {
+      showToast(`3BHK load error: ${err.message}`);
+    }
+  });
 
   // Live CSG Booleans (three-bvh-csg)
   for (const op of ['union', 'subtract', 'intersect']) {

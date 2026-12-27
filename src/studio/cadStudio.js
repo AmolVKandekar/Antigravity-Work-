@@ -5,9 +5,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION } from 'three-bvh-csg';
 import Module from 'manifold-3d';
 import manifoldWasmBytes from 'virtual:manifold-wasm';
+import home3BHKBytes from 'virtual:3bhk-glb';
 import gsap from 'gsap';
 import { Polytope4DObject } from '../core/hyper4d.js';
 import { exportGLB, exportSTL, importAssetFile } from '../core/exporter.js';
@@ -502,6 +504,38 @@ export class CadStudio {
     gsap.from(obj.scale, { x: obj.scale.x * 0.01, y: obj.scale.y * 0.01, z: obj.scale.z * 0.01, duration: 0.45, ease: 'back.out(1.4)' });
     this.select(obj);
     return obj;
+  }
+
+  /** Load the Blender-authored 3 BHK home plan GLB onto the interactive Studio build plate. */
+  async loadBlender3BHK() {
+    const loader = new GLTFLoader();
+    const gltf = await new Promise((resolve, reject) => {
+      loader.parse(home3BHKBytes.buffer, '', resolve, reject);
+    });
+    this.clearAll();
+    const root = gltf.scene;
+    root.name = 'Blender_3BHK_Home_Plan';
+    const box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const scale = 5.4 / maxDim;
+    root.scale.setScalar(scale);
+    const scaledBox = new THREE.Box3().setFromObject(root);
+    const center = scaledBox.getCenter(new THREE.Vector3());
+    root.position.set(-center.x, -scaledBox.min.y, -center.z);
+    root.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+      }
+    });
+    this.workspace.add(root);
+    this.objects.push(root);
+    this.select(null); // keep gizmo out of the way for clean architectural orbiting
+    gsap.to(this.camera.position, { x: 4.8, y: 4.6, z: 4.8, duration: 0.85, ease: 'power3.out' });
+    gsap.to(this.orbit.target, { x: 0, y: 0.35, z: 0, duration: 0.85, ease: 'power3.out' });
+    this._notify();
+    return root;
   }
 
   async exportModel(format = 'glb') {

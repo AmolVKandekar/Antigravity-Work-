@@ -34,7 +34,10 @@ Click **`3D / 4D Studio`** in the top bar to switch seamlessly into a full-viewp
 - **3D & 4D Freehand Ribbon Drawing**: Paint smooth metallic/iridescent 3D tube strokes directly in space — with optional **4D Wave** morphing over time.
 - **4D Polytope Lab**: Spawn and switch between **8-Cell (Tesseract)**, **16-Cell**, **24-Cell**, and **Clifford 4D Torus**, with live **XW**, **YW**, and **W-Slice** sliders.
 - **Transform Gizmo & PBR Materials**: Orbit, Move (`G`/`W`), Rotate (`R`/`E`), Scale (`S`), and swap between Clay, Brushed Gold, Mirror Chrome, Frosted Glass, Iridescent 4D, and Matte Rubber.
-- **Import & Export**: Drag-and-drop Blender **`.glb`/`.gltf`**, **`.obj`**, **`.stl`**, or **Gaussian Splats (`.splat`/`.ply`)**, and export your creations to **`.glb`** (Blender/Web/AR) or **`.stl`** (3D printing/CAD).
+- **Import & Export**: Drag-and-drop Blender **`.glb`/`.gltf`**, **`.obj`**, **`.stl`**, or **Gaussian Splats (`.splat`/`.ply`)**, click **`🏠 Load Blender 3BHK Plan`** to inspect the Blender-authored 3 BHK home live in 3D, and export creations to **`.glb`** or **`.stl`**.
+
+### 3. Parametric Blender 4.x 3 BHK Home Plan (`blender/`)
+A complete, editable **~1,647 sq. ft. (`13.6 m × 10.4 m` + balconies) 3 BHK architectural model** generated via Blender Python (`bpy`) with 8 organized Collections, exact door/window cutouts, per-room PBR flooring, full furniture/fixtures, golden-hour Nishita sky, **AgX** color management, Cycles renders, and real-time `.glb` export — see [`blender/README.md`](./blender/README.md).
 
 ---
 
@@ -42,8 +45,14 @@ Click **`3D / 4D Studio`** in the top bar to switch seamlessly into a full-viewp
 
 ```text
 ├── index.html                   # Dual-mode UI shell (Reels Feed + 3D/4D Studio)
-├── vite.config.js               # Vite 8 config + virtual:manifold-wasm plugin & code splitting
+├── vite.config.js               # Vite 8 config + binary virtual asset plugins & code splitting
 ├── package.json                 # Dependencies & dev/build scripts
+├── blender/                     # Parametric Blender 4.x 3 BHK Home Plan project
+│   ├── README.md                # Room schedule, collections map & 5-phase enhancement plan
+│   ├── build_3bhk_home.py       # Repeatable bpy generator (.blend + .glb + Cycles renders)
+│   ├── 3bhk_home_plan.blend     # Editable Blender 4.x project file
+│   ├── exports/                 # Real-time 3bhk_home_plan.glb for Three.js Studio
+│   └── renders/                 # Top-down plan, isometric cutaway & living room Cycles renders
 └── src/
     ├── main.js                  # App orchestrator, mode switcher, spring feed loop & recorder
     ├── style.css                # Glassmorphic 9:16 Reels + full-bleed Studio UI styling
@@ -58,7 +67,7 @@ Click **`3D / 4D Studio`** in the top bar to switch seamlessly into a full-viewp
     │   ├── scenes.js            # Reels 1–4: Atelier, Neon Alley, Chrome Studio, Ocean Dusk
     │   └── hyperSpace4D.js      # Reel 5: 4D Hyper-Space (Tesseract + 16-Cell + refractive core)
     └── studio/
-        ├── cadStudio.js         # Interactive CAD/CSG/Manifold-3D engine, 3D/4D brush & Orbit/Transform gizmos
+        ├── cadStudio.js         # Interactive CAD/CSG/Manifold-3D engine, 3D/4D brush & 3BHK GLB viewer
         └── studioUI.js          # Studio toolbar, 4D sliders, material swatches & drag-and-drop bindings
 ```
 
